@@ -19,6 +19,10 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen, powerMonitor, Notification, shell } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
+const { execFile } = require('node:child_process')
+
+// 通知标题栏默认取 Electron 的应用名；壳是裸 electron.exe，这里显式改成产品名。
+app.setName('DSH 伴侣')
 
 const PET_URL = process.env.PET_URL || 'http://127.0.0.1:17573'
 const HERE = __dirname
@@ -530,11 +534,18 @@ try { app.setAppUserModelId(APP_ID) } catch (err) { /* 非 Windows 忽略 */ }
 
 /**
  * Windows Toast 的标题栏取开始菜单快捷方式名，而不是 Electron 应用名。
- * 没有快捷方式时系统会显示 “Electron”；这里静默创建/更新一个
- * “DSH 伴侣”快捷方式，让通知标题栏也显示正确名字。
+ * 没有快捷方式/AUMID 注册时系统会显示 “Electron”；这里同时：
+ * ① 写 HKCU\Software\Classes\AppUserModelId 显示名与图标；
+ * ② 静默创建/更新“DSH 伴侣”开始菜单快捷方式。
  */
 function ensureNotificationShortcut() {
   if (process.platform !== 'win32') return
+  const icon = path.join(HERE, '..', 'assets', 'skins', 'whale', 'idle.png')
+  const aumidKey = `HKCU\\Software\\Classes\\AppUserModelId\\${APP_ID}`
+  try {
+    execFile('reg.exe', ['add', aumidKey, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'DSH 伴侣', '/f'], { windowsHide: true }, () => {})
+    execFile('reg.exe', ['add', aumidKey, '/v', 'IconUri', '/t', 'REG_SZ', '/d', 'file:///' + icon.replaceAll('\\', '/'), '/f'], { windowsHide: true }, () => {})
+  } catch { /* 注册表不可写时快捷方式仍是主路径 */ }
   try {
     const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
     const link = path.join(programs, 'DSH 伴侣.lnk')

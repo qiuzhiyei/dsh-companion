@@ -148,7 +148,10 @@ function mergeSettings(value) {
         clickThrough: raw.clickThrough === true,
         privacyMode: raw.privacyMode === true,
         showPet: raw.showPet !== false,
-        purePetMode: raw.purePetMode === true,
+        showPetAvatar: raw.showPetAvatar !== false,
+        // 老库没有分离开关：purePetMode=true 只留桌宠、不留状态。
+        showStatusHud: raw.showStatusHud !== undefined ? raw.showStatusHud !== false : raw.purePetMode !== true,
+        purePetMode: raw.purePetMode === true || (raw.showStatusHud === false && raw.showPetAvatar !== false),
         notify: raw.notify !== false,
         // 自由活动开关：undefined（老库）= 开（与历史默认一致）；显式 false 才关。
         roam: raw.roam !== false,

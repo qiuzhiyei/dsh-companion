@@ -192,7 +192,8 @@ test('设置页：五组 + 即时生效 + 官方价 + 数据保留 + 本插件�
   // 外观 / 行为
   for (const id of [
     'card-appearance', 'card-behavior', 'setSkin', 'skinPreview', 'setOpacity', 'setOpacityVal',
-    'setScale', 'setScaleVal', 'setUiScale', 'setUiScaleVal', 'setShowPet', 'setPurePet', 'setRoam',
+    'setScale', 'setScaleVal', 'setUiScale', 'setUiScaleVal', 'setShowPet', 'setShowPetAvatar',
+    'setShowStatusHud', 'setRoam',
     'setClickThrough', 'setPrivacy', 'setNotify',
   ]) {
     assert.ok(html.includes('id="' + id + '"'), '缺设置锚点 ' + id)
@@ -200,6 +201,7 @@ test('设置页：五组 + 即时生效 + 官方价 + 数据保留 + 本插件�
   assert.ok(!html.includes('setAutoStart'), '“随 DSH 启动伴侣”应合并进“显示伴侣”总开关')
   assert.ok(html.includes('关闭后下次 DSH 启动不再自动启动'), '显示伴侣应说明总开关语义')
   assert.equal(html.split('id="setShowPet"').length - 1, 1, '显示伴侣开关只能出现一次')
+  assert.ok(html.includes('桌宠形象') && html.includes('状态 HUD'), '桌宠与状态必须能独立开关')
   // 行为卡不再套「高级设置」折叠层：四个开关直接平铺。
   assert.ok(!html.includes('class="adv"'), '行为卡不应再有 details.adv 折叠层')
   assert.ok(!html.includes('高级设置（点击穿透'), '不应再有高级设置 summary')

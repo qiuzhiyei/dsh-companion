@@ -44,6 +44,15 @@ export function petPageHTML(): string {
   body.browser #stage { right: 24px; bottom: 24px; }
   body.embed #stage { left: 0; top: 0; right: auto; bottom: auto; width: 100vw; height: 100vh; justify-content: center; -webkit-app-region: no-drag; }
   #petWrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+  /* 桌宠形象 / 状态 HUD 独立开关：状态单独显示时把气泡从绝对定位改回文档流。 */
+  body.no-avatar #pet { display: none; }
+  body.no-avatar #petWrap { min-height: 0; }
+  body.no-avatar #bubble { position: static; transform: none; margin: 0; }
+  body.no-avatar #bubble::before { display: none; }
+  body.no-avatar #placard { display: none; }
+  body.no-avatar #bubble, body.no-avatar #taskStack { pointer-events: auto; cursor: grab; }
+  body.no-avatar #bubble .bubble-btn { cursor: pointer; }
+  body.no-hud #bubble, body.no-hud #taskStack, body.no-hud #placard { display: none !important; }
   #pet { width: 220px; height: 200px; filter: drop-shadow(0 14px 22px rgba(0,0,0,.42));
     position: relative; transform-origin: 50% 92%; cursor: pointer; }
   /* 图片层包一层，只给这一层做很轻的 3D 跟手倾斜；宠物本体和气泡不跟着转。 */
@@ -442,6 +451,19 @@ function loadToday() {
 
 /** 隐私模式：气泡只留状态词，不出现任务名 / 金额 / 模型名（设计稿实现约束）。 */
 function privateMode() { return !!(snap && snap.settings && snap.settings.privacyMode) }
+/** 桌宠形象（动画本体）是否显示。 */
+function avatarVisible() {
+  return !snap || !snap.settings || snap.settings.showPetAvatar !== false
+}
+/** 状态 HUD（任务行 / 气泡 / 余额牌）是否显示；旧 purePetMode 作为兼容回退。 */
+function hudVisible() {
+  if (!snap || !snap.settings) return true
+  return snap.settings.showStatusHud !== false && snap.settings.purePetMode !== true
+}
+function applyContentVisibility() {
+  document.body.classList.toggle('no-avatar', !avatarVisible())
+  document.body.classList.toggle('no-hud', !hudVisible())
+}
 
 /** 当前所有运行中任务；旧服务端没有 tasks 字段时回落单任务。 */
 function activeTasks() {
@@ -476,7 +498,7 @@ function renderTaskStack() {
     hideTaskStack()
     return false
   }
-  if ((snap.settings && snap.settings.purePetMode) || boardOpen) {
+  if (!hudVisible() || boardOpen) {
     hideTaskStack()
     return false
   }
@@ -530,7 +552,7 @@ function renderHud() {
   const pet = $('pet')
   pet.classList.toggle('is-working', activeTasks().length > 0)
   hideTaskStack()
-  if (snap.settings && snap.settings.purePetMode) { setBubble(null); return }
+  if (!hudVisible()) { setBubble(null); return }
   // 举牌期间收起气泡，把舞台整体下移给牌子让位（见 .board-open）。
   if (boardOpen) { setBubble(null); return }
   // 久坐提醒优先：到点后亮出两个出口（起来走走 / 稍后），60s 后自动收起。
@@ -596,7 +618,13 @@ function renderHud() {
       ok ? 'done' : 'fail', title, meta, ok ? 'none' : 'dismiss')
     return
   }
-  // 待机：气泡收起，不占桌面注意力。
+  // 只留状态时不能把待机气泡也收起，否则窗口变成透明空窗、看起来像消失了。
+  // 给状态模式保留一个常驻待机条，任务结束后也不会“自动消失”。
+  if (!avatarVisible()) {
+    setBubble('info', 'info', '待机中', '没有运行中的任务', 'none')
+    return
+  }
+  // 桌宠 + 状态模式继续保持设计稿：待机不占桌面注意力。
   setBubble(null)
 }
 
@@ -639,6 +667,7 @@ function tick() {
 function render() {
   if (!snap) return
   syncShowPet()
+  applyContentVisibility()
   refreshReactions()
   applySkin(snap.settings.skin, snap.state)
   applyLook()
@@ -660,17 +689,20 @@ function syncShowPet() {
 }
 
 // ---- 系统通知（Electron 壳）----
-// 气泡在桌面上常被窗口挡住；长任务完成/失败、预算触顶时补一条系统通知。
-// 节流：短任务（<60s）不弹（气泡够用、避免刷屏），预算告警必弹（稀有且重要）。
+// 所有任务都通知，但不再用固定时长门槛：
+// - 成功任务 5 秒内合并，避免自动化短任务刷屏；
+// - 失败/中断立即发，合并会把需要处理的异常埋掉；
+// - 预算/余额告警仍走 notifyAlert。
+const NOTIFY_BATCH_MS = 5000
+const NOTIFY_BATCH_MAX = 4
+let notifySuccessQueue = []
+let notifySuccessTimer = 0
 function canNotify() {
   return !!(inElectron && window.petShell && typeof window.petShell.notify === 'function' &&
     snap && snap.settings && snap.settings.notify !== false)
 }
-function notifyFinished(r) {
-  if (!canNotify() || !r) return
-  const dur = Number(r.durationMs) || 0
-  if (dur < 60000) return
-  const label = r.status === 'success'
+function finishedLabel(r) {
+  return r.status === 'success'
     ? '任务完成'
     : r.status === 'interrupted'
       ? '任务中断'
@@ -679,6 +711,11 @@ function notifyFinished(r) {
         : r.status === 'max-tokens'
           ? '任务触顶'
           : '任务失败'
+}
+function sendFinished(r) {
+  if (!r) return
+  const dur = Number(r.durationMs) || 0
+  const label = finishedLabel(r)
   if (privateMode()) {
     window.petShell.notify(label, '任务已结束')
     return
@@ -688,6 +725,50 @@ function notifyFinished(r) {
   if (tot) detail.push(fmtTokens(tot) + ' tok')
   if (r.cost > 0) detail.push(currencySymbol(snap.currency) + r.cost.toFixed(2))
   window.petShell.notify(label, (r.project ? r.project + '\\n' : '') + detail.join(' · '))
+}
+function flushSuccessNotifications() {
+  if (notifySuccessTimer) {
+    clearTimeout(notifySuccessTimer)
+    notifySuccessTimer = 0
+  }
+  const items = notifySuccessQueue
+  notifySuccessQueue = []
+  if (items.length === 0 || !canNotify()) return
+  if (items.length === 1) {
+    sendFinished(items[0])
+    return
+  }
+  if (privateMode()) {
+    window.petShell.notify(items.length + ' 个任务完成', '任务已结束')
+    return
+  }
+  const latest = items[items.length - 1]
+  let totalMs = 0
+  let totalTokens = 0
+  for (const item of items) {
+    totalMs += Number(item.durationMs) || 0
+    totalTokens += Number(item.tokens && item.tokens.totalTokens) || 0
+  }
+  const bits = [items.length + ' 个任务', '合计 ' + fmtDuration(totalMs)]
+  if (totalTokens) bits.push(fmtTokens(totalTokens) + ' tok')
+  const head = latest.project ? latest.project + '\\n' : ''
+  window.petShell.notify(items.length + ' 个任务完成', head + bits.join(' · '))
+}
+function notifyFinished(r) {
+  if (!canNotify() || !r) return
+  // 只有成功任务参与合并；失败/中断立即通知，避免和成功提示挤在一起被节流。
+  if (r.status !== 'success') {
+    sendFinished(r)
+    return
+  }
+  notifySuccessQueue.push(r)
+  if (notifySuccessQueue.length >= NOTIFY_BATCH_MAX) {
+    flushSuccessNotifications()
+    return
+  }
+  if (notifySuccessTimer === 0) {
+    notifySuccessTimer = window.setTimeout(flushSuccessNotifications, NOTIFY_BATCH_MS)
+  }
 }
 function notifyAlert(a) {
   if (!canNotify() || !a) return
@@ -936,7 +1017,7 @@ function restRemind() {
   restLine = pick(skinLines('rest'))
   playAnim('anim-stretch')
   spawnParticles(['☕', '🌿', '🍅'], 3)
-  if (!(snap.settings && snap.settings.purePetMode)) renderHud()
+  if (hudVisible()) renderHud()
 }
 function restClearPrompt() {
   restPromptUntil = 0
@@ -967,7 +1048,7 @@ $('bubbleDismiss').onclick = (e) => {
 }
 
 function sayLine(text, ms) {
-  if (snap && snap.settings && snap.settings.purePetMode) return
+  if (!hudVisible()) return
   lineText = text
   lineUntil = Date.now() + (ms || 2800)
   renderHud()
@@ -975,6 +1056,7 @@ function sayLine(text, ms) {
 
 const ANIMS = ['anim-squish', 'anim-wobble', 'anim-look', 'anim-stretch', 'anim-doze']
 function playAnim(cls) {
+  if (!avatarVisible()) return
   const pet = $('pet')
   for (const c of ANIMS) pet.classList.remove(c)
   void pet.offsetWidth // 重触发同名动画
@@ -986,6 +1068,7 @@ $('pet').addEventListener('animationend', (e) => {
 })
 
 function spawnParticles(chars, n) {
+  if (!avatarVisible()) return
   const pet = $('pet')
   for (let i = 0; i < n; i++) {
     const sp = document.createElement('span')
@@ -1013,7 +1096,12 @@ function hidePlacard() {
   if (snap) renderHud()
 }
 function showBalance() {
-  if (!snap || (snap.settings && snap.settings.purePetMode)) return
+  if (!snap || !hudVisible()) return
+  // 隐私模式不请求、不渲染余额牌：双击只给一句遮蔽提示，避免屏幕共享泄露。
+  if (privateMode()) {
+    sayLine('隐私模式：余额已隐藏', 2200)
+    return
+  }
   const box = $('placard')
   if (!box) return
   // 举牌期间把宠物整体下移（.board-open），牌子不再压住头顶；气泡暂时收起。
@@ -1113,45 +1201,56 @@ function landingReact() {
 // 表现为「手没动，宠物自己跑走」（用户实测两次的老问题）。
 // 阈值 = 总位移 ≤12px 算点击；非拖拽的松手（任意时长）都算抚摸。
 if (inElectron) {
-  const petEl = $('pet')
-  let pd = null
   const DRAG_PX = 12
-  petEl.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
-    stopRoam(); noteNudge() // 抓住它 = 自由活动结束并回原位（主进程也会停补间）
-    if (window.petShell && window.petShell.dragEnd) window.petShell.dragEnd() // 收掉上一轮可能残留的跟手
-    pd = { sx: e.screenX, sy: e.screenY, t: Date.now(), moved: false }
-    petEl.setPointerCapture(e.pointerId)
-    setInteractive(true) // 拖拽期间锁住交互，窗口不能中途变穿透
-    e.preventDefault()
-  })
-  petEl.addEventListener('pointermove', (e) => {
-    lastMouse.x = e.clientX; lastMouse.y = e.clientY
-    if (!pd) return
-    // 漏掉 pointerup（穿透切换/失焦/窗口被挪动时都可能）→ 发现按键已松开就收尾，
-    // 否则残留状态会让宠物随后跟着鼠标自己跑。
-    if (e.buttons === 0) { endPetDrag(); return }
-    if (pd.moved) return // 一旦开拖，位移全权交给主进程，页面不再插手
-    if (Math.abs(e.screenX - pd.sx) + Math.abs(e.screenY - pd.sy) > DRAG_PX) {
-      pd.moved = true
-      busyDrag = true
-      showReaction('drag', 0)
-      if (window.petShell && window.petShell.dragStart) window.petShell.dragStart()
+  function bindWindowDrag(element, options = {}) {
+    if (!element) return
+    let pd = null
+    const finish = () => {
+      if (!pd) return
+      const moved = pd.moved
+      pd = null
+      busyDrag = false
+      if (moved && window.petShell && window.petShell.dragEnd) window.petShell.dragEnd()
+      evalHover(lastMouse.x, lastMouse.y)
+      if (moved) { if (options.onDragEnd) options.onDragEnd() }
+      else if (options.onTap) options.onTap()
     }
-  })
-  const endPetDrag = () => {
-    if (!pd) return
-    const moved = pd.moved
-    pd = null
-    busyDrag = false
-    if (moved && window.petShell && window.petShell.dragEnd) window.petShell.dragEnd()
-    evalHover(lastMouse.x, lastMouse.y) // 松手后按鼠标位置重估穿透
-    if (moved) landingReact()
-    else petReact() // 点击与长按都算抚摸（按住很久也不该一动不动）
+    element.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (options.ignore && options.ignore(e))) return
+      stopRoam(); noteNudge()
+      if (window.petShell && window.petShell.dragEnd) window.petShell.dragEnd()
+      pd = { sx: e.screenX, sy: e.screenY, moved: false }
+      element.setPointerCapture(e.pointerId)
+      setInteractive(true)
+      e.preventDefault()
+    })
+    element.addEventListener('pointermove', (e) => {
+      lastMouse.x = e.clientX; lastMouse.y = e.clientY
+      if (!pd) return
+      if (e.buttons === 0) { finish(); return }
+      if (pd.moved) return
+      if (Math.abs(e.screenX - pd.sx) + Math.abs(e.screenY - pd.sy) > DRAG_PX) {
+        pd.moved = true
+        busyDrag = true
+        if (options.onDragStart) options.onDragStart()
+        if (window.petShell && window.petShell.dragStart) window.petShell.dragStart()
+      }
+    })
+    element.addEventListener('pointerup', finish)
+    element.addEventListener('pointercancel', finish)
+    element.addEventListener('lostpointercapture', finish)
   }
-  petEl.addEventListener('pointerup', endPetDrag)
-  petEl.addEventListener('pointercancel', endPetDrag)
-  petEl.addEventListener('lostpointercapture', endPetDrag)
+
+  bindWindowDrag($('pet'), {
+    onDragStart: () => showReaction('drag', 0),
+    onDragEnd: landingReact,
+    onTap: petReact,
+  })
+  // 只留状态时，气泡/任务行本身就是拖拽把手；按钮区域不拦截。
+  bindWindowDrag($('bubble'), {
+    ignore: (e) => !!(e.target instanceof Element && e.target.closest('button, .bubble-actions, #restActions')),
+  })
+  bindWindowDrag($('taskStack'))
 }
 
 // ---- Electron 智能穿透：命中区域 = 宠物本体 ----
@@ -1173,11 +1272,13 @@ function evalHover(x, y) {
   if (busyDrag) { setInteractive(true); return }
   const pet = $('pet')
   const el = document.elementFromPoint(x, y)
-  const onPet = petImageReady() && !!(el && (el === pet || pet.contains(el)))
+  const onPet = avatarVisible() && petImageReady() && !!(el && (el === pet || pet.contains(el)))
+  // 只留状态时，状态 HUD 自身就是拖动把手（否则窗口没有可抓区域）。
+  const onStatus = !avatarVisible() && !!(el && (el.closest('#bubble') || el.closest('#taskStack')))
   // 气泡里的按钮浮在宠物本体之外，不收回交互就点不到。
   const onRest = !!(el && el.closest && el.closest('#restActions'))
   const onBubble = !!(el && el.closest && el.closest('#bubbleActions'))
-  setInteractive(onPet || onRest || onBubble)
+  setInteractive(onPet || onStatus || onRest || onBubble)
 }
 document.addEventListener('mousemove', (e) => {
   lastMouse.x = e.clientX; lastMouse.y = e.clientY
@@ -1211,11 +1312,11 @@ setInterval(() => {
   if (Date.now() < flashUntil || Date.now() < lineUntil || Date.now() < dizzyUntil) return
   if (busyDrag) return
   if (Math.random() > 0.45) return
-  const pure = !!(snap.settings && snap.settings.purePetMode)
+  const hud = hudVisible()
   const r = Math.random()
   if (r < 0.2) {
     playAnim('anim-doze')
-    if (!pure) {
+    if (hud) {
       spawnParticles(['💤'], 2)
       if (Math.random() < 0.5) sayLine(pick(skinLines('doze')), 3000)
     }
@@ -1243,8 +1344,8 @@ function roamEnabled() {
   // 读后端 settings（经 /api/state 下发）：面板与悬浮窗在 Electron 里是不同存储
   // 分区，localStorage 互不可见——旧实现存 localStorage 导致「面板关了还照样跑」。
   // snap 未就绪时按开处理（与默认值一致），SSE 首帧到了立刻纠正。
-  if (!snap || !snap.settings) return true
-  return snap.settings.roam !== false
+  if (!snap || !snap.settings) return avatarVisible()
+  return avatarVisible() && snap.settings.roam !== false
 }
 function noteNudge() { lastNudge = Date.now() }
 // 等待也要能被「打断」唤醒：只 clearTimeout 会留下永不 resolve 的 Promise。

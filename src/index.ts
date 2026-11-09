@@ -785,7 +785,14 @@ export function apply(ctx: Context, config: ConfigShape = Config({}) as ConfigSh
         next.showPet = patch.autoStart
         next.autoStart = patch.autoStart
       }
-      if (typeof patch.purePetMode === 'boolean') next.purePetMode = patch.purePetMode
+      if (typeof patch.showPetAvatar === 'boolean') next.showPetAvatar = patch.showPetAvatar
+      if (typeof patch.showStatusHud === 'boolean') next.showStatusHud = patch.showStatusHud
+      if (typeof patch.purePetMode === 'boolean') {
+        // 兼容旧客户端的纯宠物模式：只留桌宠、不留状态。
+        next.showPetAvatar = true
+        next.showStatusHud = !patch.purePetMode
+      }
+      next.purePetMode = next.showPetAvatar && !next.showStatusHud
       if (typeof patch.notify === 'boolean') next.notify = patch.notify
       if (typeof patch.roam === 'boolean') next.roam = patch.roam
       if (patch.restReminder && typeof patch.restReminder === 'object') {

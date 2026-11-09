@@ -87,6 +87,8 @@ export const DEFAULT_SETTINGS = {
     clickThrough: false,
     privacyMode: false,
     showPet: true,
+    showPetAvatar: true,
+    showStatusHud: true,
     purePetMode: false,
     notify: true,
     roam: true,

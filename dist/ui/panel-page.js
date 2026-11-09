@@ -1009,11 +1009,15 @@ export function panelPageHTML() {
                   </div>
 
                   <div class="setting-card" id="card-behavior">
-                    <div class="sc-head"><h4>行为<button class="info" type="button" data-tip="决定伴侣在桌面上的存在方式：纯宠物模式隐藏文字；自由活动是闲着自己在屏幕上逛；点击穿透只影响 Electron 壳；隐私模式让气泡只显示状态词。">i</button></h4></div>
-                    <p>决定它在桌面上的存在方式，以及与宿主窗口的关系。</p>
+                    <div class="sc-head"><h4>行为<button class="info" type="button" data-tip="决定伴侣在桌面上的内容：桌宠形象是鲸鱼娘动画；状态是任务/余额/提醒 HUD，两项可单独开关；自由活动是闲着自己在屏幕上逛；点击穿透只影响 Electron 壳；隐私模式让气泡只显示状态词。">i</button></h4></div>
+                    <p>决定它在桌面上的内容，以及与宿主窗口的关系。</p>
                     <div class="setting-row">
-                      <span class="label">纯宠物模式<span class="hint">隐藏所有文字，只保留动画</span></span>
-                      <span class="control"><button class="switch" id="setPurePet" role="switch" aria-checked="false" aria-label="纯宠物模式" type="button"></button></span>
+                      <span class="label">桌宠形象<span class="hint">显示鲸鱼娘动画</span></span>
+                      <span class="control"><button class="switch" id="setShowPetAvatar" role="switch" aria-checked="true" aria-label="桌宠形象" type="button"></button></span>
+                    </div>
+                    <div class="setting-row">
+                      <span class="label">状态<span class="hint">显示任务 / 余额 / 提醒 HUD</span></span>
+                      <span class="control"><button class="switch" id="setShowStatusHud" role="switch" aria-checked="true" aria-label="状态 HUD" type="button"></button></span>
                     </div>
                     <div class="setting-row">
                       <span class="label">自由活动<span class="hint">闲着没事时自己在屏幕上逛逛</span></span>
@@ -1028,7 +1032,7 @@ export function panelPageHTML() {
                       <span class="control"><button class="switch" id="setPrivacy" role="switch" aria-checked="false" aria-label="隐私模式" type="button"></button></span>
                     </div>
                     <div class="setting-row">
-                      <span class="label">系统通知<span class="hint">长任务（≥60s）完成/失败、预算触顶时弹通知（Electron 壳）</span></span>
+                      <span class="label">系统通知<span class="hint">任务完成/失败；成功任务 5 秒内合并，失败立即通知（Electron 壳）</span></span>
                       <span class="control"><button class="switch" id="setNotify" role="switch" aria-checked="true" aria-label="系统通知" type="button"></button></span>
                     </div>
                   </div>
@@ -2439,7 +2443,8 @@ async function loadSettings() {
     $('setScaleVal').textContent = Math.round((Number(s.scale) || 1) * 100) + '%'
     setSwitch('setClickThrough', !!s.clickThrough)
     setSwitch('setShowPet', s.showPet !== false)
-    setSwitch('setPurePet', !!s.purePetMode)
+    setSwitch('setShowPetAvatar', s.showPetAvatar !== false)
+    setSwitch('setShowStatusHud', s.showStatusHud !== false)
     setSwitch('setRoam', s.roam !== false)
     setSwitch('setPrivacy', !!s.privacyMode)
     setSwitch('setNotify', s.notify !== false)
@@ -2513,7 +2518,8 @@ $('setSkin').onchange = (e) => {
   put({ skin: e.target.value })
 }
 bindSwitch('setShowPet', (v) => put({ showPet: v }))
-bindSwitch('setPurePet', (v) => put({ purePetMode: v }))
+bindSwitch('setShowPetAvatar', (v) => put({ showPetAvatar: v }))
+bindSwitch('setShowStatusHud', (v) => put({ showStatusHud: v }))
 bindSwitch('setRoam', (v) => { put({ roam: v }); showToast(v ? '✓ 闲时会自己逛逛' : '✓ 已关闭自由活动', true) })
 bindSwitch('setClickThrough', (v) => put({ clickThrough: v }))
 bindSwitch('setPrivacy', (v) => put({ privacyMode: v }))

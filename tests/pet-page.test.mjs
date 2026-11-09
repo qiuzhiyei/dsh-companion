@@ -64,8 +64,9 @@ test('桌宠页：交互动画、粒子与台词包齐全（台词跟皮肤走�
     assert.ok(count >= 5, '台词类别 ' + cat + ' 覆盖不全（' + count + '/5）')
   }
   assert.ok(!html.includes('loli'), '萝莉包（无服装可挂）应已删除')
-  // 纯宠物模式：台词必须让路（sayLine 里检查 purePetMode）
-  assert.ok(html.includes('purePetMode) return'), 'sayLine 必须在纯宠物模式下静默')
+  // 状态 HUD 关闭：台词必须让路（sayLine 里检查 hudVisible）
+  assert.ok(html.includes('function hudVisible') && html.includes('if (!hudVisible()) return'), 'sayLine 必须在状态 HUD 关闭时静默')
+  assert.ok(html.includes('待机中') && html.includes('没有运行中的任务'), '只留状态时待机也要保留常驻状态条')
   assert.ok(!html.includes('${'), '嵌入 JS 只能字符串拼接')
 })
 
@@ -237,11 +238,13 @@ test('Electron 壳：拖拽跟手 IPC 面完整', async () => {
   assert.ok(main.includes('伴侣回到屏幕'), '托盘缺救援菜单项')
   const moveByBody = main.slice(main.indexOf("ipcMain.on('pet-shell:move-by'"))
   assert.ok(moveByBody.includes('clampBounds'), 'moveBy 挪窗必须夹回屏幕')
-  // 系统通知：长任务完成/失败、预算触顶（短任务不打扰，页面侧节流）
+  // 系统通知：所有任务都通知；成功 5 秒内合并，失败立即（不再有固定时长门槛）
   assert.ok(preload.includes("ipcRenderer.send('pet-shell:notify'"), 'preload 暴露 notify')
   assert.ok(main.includes("ipcMain.on('pet-shell:notify'"), 'main 处理 notify')
   assert.ok(main.includes('new Notification('), 'main 应投递系统通知')
   assert.ok(main.includes('setAppUserModelId'), 'Windows 需 AppUserModelId 才显示 toast')
+  assert.ok(main.includes("app.setName('DSH 伴侣')"), '通知标题栏不能沿用 Electron 应用名')
+  assert.ok(main.includes('AppUserModelId') && main.includes('DisplayName'), 'AUMID 应注册显示名/图标')
   assert.ok(main.includes('writeShortcutLink') && main.includes('appUserModelId'), 'Windows toast 应用名应通过开始菜单快捷方式注册')
   assert.ok(main.includes('com.qiuzhiyei.dsh-companion'), '通知应用标识应稳定')
   const page = petPageHTML()
@@ -250,7 +253,9 @@ test('Electron 壳：拖拽跟手 IPC 面完整', async () => {
   assert.ok(page.includes('notifyFinished') && page.includes('notifyAlert'), '完成/预算两类通知')
   assert.ok(page.includes("'任务完成'") && page.includes("'任务中断'") && page.includes("'任务失败'"), '通知标题应为干净的状态词')
   assert.ok(page.includes("'任务已结束'") && page.includes('privateMode()'), '隐私模式下通知不应泄露项目/金额')
-  assert.ok(page.includes('dur < 60000'), '短任务不弹系统通知（避免刷屏）')
+  assert.ok(page.includes('dur < 60000') === false, '不得再用固定 60 秒门槛过滤通知')
+  assert.ok(page.includes('notifySuccessQueue') && page.includes('NOTIFY_BATCH_MS'), '成功任务应短时间合并，避免短任务刷屏')
+  assert.ok(page.includes('r.status !== \'success\''), '失败/中断应立即通知，不参与合并')
   assert.ok(page.includes('id="petFallback"') && page.includes('is-broken'), '图片加载失败应有占位，不能露出 broken-image 方框')
   assert.ok(page.includes('petImageReady') && page.includes('markPetBroken'), '未解码图片不能作为点击命中区域')
   assert.ok(page.includes('pet-shadow') && page.includes('petTilt'), '桌宠应有地面阴影与轻量 3D 跟手')
@@ -317,6 +322,7 @@ test('命中区域 = 宠物本体：周边透明区不再可拖/可点（智能�
   // 两种模式的拖拽都绑在宠物本体上（不再有 stage.addEventListener('pointerdown')）
   assert.ok(!html.includes("stage.addEventListener('pointerdown'"), '浏览器模式拖拽必须绑宠物本体')
   assert.ok(html.includes("petEl.addEventListener('pointerdown'"), '拖拽必须绑宠物本体')
+  assert.ok(html.includes("bindWindowDrag($('bubble')") && html.includes('const onStatus = !avatarVisible()'), '只留状态时气泡自身必须可拖动')
   // 气泡纯展示，不吃鼠标
   assert.ok(/#bubble \{[^}]*pointer-events: none/.test(html), '气泡应 pointer-events:none')
   // 壳侧 IPC 面
@@ -373,6 +379,7 @@ test('悬浮页：深海终端 HUD（气泡变体 / 状态映射 / 余额举牌�
   assert.ok(html.includes("ok ? 'ok' :"), '完成用 ok 变体')
   // 隐私模式只留状态词
   assert.ok(html.includes('function privateMode'), '缺隐私模式判定')
+  assert.ok(html.includes("if (privateMode())") && html.includes('隐私模式：余额已隐藏'), '隐私模式双击不得查询/显示余额')
   assert.ok(html.includes("'任务开始'") && html.includes("'已完成'"), '隐私模式应退化为状态词')
   // 余额举牌：设计稿标签/金额/币种/副标题 + 今日消耗
   for (const cls of ['p-label', 'p-amount', 'p-amt', 'p-cur', 'p-sub']) {

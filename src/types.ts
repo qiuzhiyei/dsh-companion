@@ -135,9 +135,13 @@ export interface PetSettings {
   uiScale: number
   clickThrough: boolean
   privacyMode: boolean
-  /** 桌面悬浮伴侣是否显示（Electron 壳据此显示/隐藏窗口，默认开）。 */
+  /** 桌面悬浮伴侣是否运行（总开关：关闭时连 Electron 壳/托盘一起退出，默认开）。 */
   showPet: boolean
-  /** 纯宠物模式：伴侣页隐藏全部文字（HUD/气泡），只留动画。 */
+  /** 是否显示桌宠形象（动画本体），默认开。 */
+  showPetAvatar: boolean
+  /** 是否显示状态 HUD（任务/余额/提醒气泡），默认开。 */
+  showStatusHud: boolean
+  /** 兼容旧设置：等于 showPetAvatar && !showStatusHud。 */
   purePetMode: boolean
   /**
    * 系统通知（Electron 壳）：长任务（≥60s）完成/失败、预算触顶时发一条系统通知，
@@ -239,6 +243,8 @@ export const DEFAULT_SETTINGS: PetSettings = {
   clickThrough: false,
   privacyMode: false,
   showPet: true,
+  showPetAvatar: true,
+  showStatusHud: true,
   purePetMode: false,
   notify: true,
   roam: true,
