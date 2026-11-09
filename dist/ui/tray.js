@@ -48,20 +48,51 @@ export class TrayController {
     toastLimiter;
     /** dispose 之后不再拉起壳（下载可能还在途中）。 */
     stopped = false;
+    /** 当前是否允许运行伴侣壳；false 时连托盘一起退出。 */
+    wanted;
+    starting = false;
     constructor(options) {
         this.options = options;
         this.toastLimiter = new ToastLimiter(8, 3_600_000, options.now ?? Date.now);
+        this.wanted = options.shell === 'auto' && options.enabled !== false;
     }
     get backend() {
         return this.shellProcess && this.shellProcess.exitCode === null ? 'electron' : 'console';
     }
-    /** 尝试拉起 Electron 壳（shell: auto 且本机可解析 electron 时）。 */
+    /** 总开关：true 拉起壳，false 终止壳（托盘一并消失）。 */
+    setEnabled(enabled) {
+        this.wanted = this.options.shell === 'auto' && enabled;
+        if (this.wanted)
+            void this.start();
+        else
+            this.quitShell();
+    }
+    /** 尝试拉起 Electron 壳（wanted 且本机可解析 electron 时）。 */
     async start() {
-        if (this.options.shell === 'auto') {
+        if (!this.wanted || this.stopped || this.starting || this.shellProcess)
+            return;
+        this.starting = true;
+        try {
             await this.spawnElectronShell();
+        }
+        finally {
+            this.starting = false;
         }
         if (this.backend === 'console') {
             console.log(`[dsh-companion] tray(console): 伴侣面板 ${this.options.serverUrl} | 面板菜单提供：显示/隐藏、暂停统计、历史任务、统计面板、设置、切换皮肤、导出数据、退出`);
+        }
+    }
+    /** 关闭总开关时真正结束壳进程，避免“窗口关了托盘还在”。 */
+    quitShell() {
+        const child = this.shellProcess;
+        this.shellProcess = null;
+        if (child && child.exitCode === null) {
+            try {
+                child.kill();
+            }
+            catch {
+                // 进程可能已退出。
+            }
         }
     }
     /**
@@ -97,7 +128,7 @@ export class TrayController {
                     warn: (message) => console.warn(`[dsh-companion] ${message}`),
                 },
             });
-            if (bin && !this.stopped)
+            if (bin && !this.stopped && this.wanted)
                 this.launchShell(bin);
         }
         catch (error) {
@@ -148,7 +179,7 @@ export class TrayController {
     stop() {
         this.stopped = true;
         if (this.shellProcess && this.shellProcess.exitCode === null) {
-            // 壳进程有自己的托盘退出入口；这里只解除引用（避免误杀用户窗口）。
+            // 插件卸载是壳自己随后感知服务消失；这里不主动杀用户窗口。
             this.shellProcess.unref();
         }
         this.shellProcess = null;

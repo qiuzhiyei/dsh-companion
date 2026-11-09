@@ -94,6 +94,8 @@ test('托盘控制器把 dataDir 传给了运行时解析（源码契约）', as
   assert.ok(tray.includes('ensureElectronRuntime'), '缺本地 electron 时要自动获取运行时')
   assert.ok(tray.includes('resolveElectronSync'), '先查本地（开发态/已下载副本）再下载')
   assert.ok(tray.includes('dataDir'), '运行时缓存在数据目录，必须透传 dataDir')
+  assert.ok(tray.includes('setEnabled(enabled)') && tray.includes('quitShell()'), 'showPet 总开关应能按需启动/终止壳')
+  assert.ok(tray.includes('options.enabled !== false'), '初始 showPet=false 时不应先拉壳')
   assert.ok(
     !tray.includes('electron 未安装，伴侣以浏览器页面模式运行'),
     '旧的“缺了就放弃”提示已被自动下载取代',

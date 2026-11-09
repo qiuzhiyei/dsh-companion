@@ -212,16 +212,21 @@ function homeAnchorBounds() {
 }
 
 function bringBackToScreen() {
-  if (!win) return createWindow()
+  if (!win) {
+    void setPetVisible(true)
+    return
+  }
   safeSetBounds(win, clampBounds(homeAnchorBounds()))
   win.show()
   scheduleSaveBounds() // 救回的位置要持久化，别重启又回到角落/屏外
+  void petPutSettings({ showPet: true })
 }
 
-function createWindow() {
+function createWindow(visible = true) {
   const bounds = clampBounds({ ...defaultBounds(), ...loadBounds() })
   win = new BrowserWindow({
     ...bounds,
+    show: false,
     transparent: true,
     frame: false,
     // 禁止用户拖拽调整窗口尺寸：桌宠尺寸只由设置里的 scale 决定（看门狗统一改），
@@ -240,6 +245,7 @@ function createWindow() {
     },
   })
   win.setAlwaysOnTop(true, 'screen-saver')
+  if (visible) win.once('ready-to-show', () => { if (win && !win.isDestroyed()) win.show() })
   win.loadURL(PET_URL)
   // 插件服务可能短暂不可用（GUI 重启、profile 切换）：失败后自动重试加载。
   win.webContents.on('did-fail-load', (_event, code, _desc, validatedURL) => {
@@ -275,10 +281,42 @@ async function petPost(pathname) {
   }
 }
 
-// 托盘菜单：状态感知（用户吐槽「显示/隐藏」「暂停/恢复」二合一标签，
-// 点了不知道现在是什么状态、也不知道有没有按上）。
-// 现制：开关类用 checkbox 项（勾选 = 当前状态），标签直接写当前态；
-// 托盘悬停 tooltip 也带状态，不点开菜单就能看。
+async function petPutSettings(patch) {
+  try {
+    await fetch(`${PET_URL}/api/settings`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+  } catch {
+    // 插件服务未就绪/已退出时静默。
+  }
+}
+
+/**
+ * 托盘/快捷键改显隐时，除了操作窗口，还要写回 settings.showPet。
+ * 否则重启 DSH 后插件仍认为 showPet=true，看门狗会把窗口重新拉出来。
+ */
+function applyPetVisible(visible) {
+  if (visible) {
+    if (!win || win.isDestroyed()) createWindow()
+    else {
+      safeSetBounds(win, clampBounds(win.getBounds()))
+      win.show()
+    }
+  } else if (win && !win.isDestroyed()) {
+    win.hide()
+  }
+  scheduleTraySync()
+}
+
+async function setPetVisible(visible, persist = true) {
+  applyPetVisible(visible)
+  if (persist) await petPutSettings({ showPet: visible })
+}
+
+// 托盘菜单：伴侣运行中才有托盘；关闭伴侣 = 连托盘一起退出。
+// 统计项保持 checkbox（勾选 = 正在统计）。
 let traySyncTimer = null
 function syncTrayMenu() {
   if (!tray || tray.isDestroyed()) return
@@ -286,9 +324,6 @@ function syncTrayMenu() {
   const shown = !!(win && !win.isDestroyed() && win.isVisible())
   const paused = s && s.settings && s.settings.paused === true
   tray.setToolTip(`DSH 伴侣 · 伴侣${shown ? '显示中' : '已隐藏'} · 统计${paused ? '已暂停' : '运行中'}`)
-  if (menuShowPet) menuShowPet.checked = shown
-  // 标签保持中性（用户反馈：把当前态拼进标签的长文案反而难懂），
-  // 当前态全靠勾选表达——跟「显示伴侣」一个逻辑：勾上 = 正在统计。
   if (menuPause) menuPause.checked = !paused
 }
 // 状态变化后刷新菜单：合并 200ms 内的多次调用（SSE 快照可能连发）。
@@ -297,7 +332,6 @@ function scheduleTraySync() {
   traySyncTimer = setTimeout(() => { traySyncTimer = null; syncTrayMenu() }, 200)
 }
 
-let menuShowPet = null
 let menuPause = null
 
 function createTray() {
@@ -305,24 +339,16 @@ function createTray() {
   tray.setToolTip('DSH 伴侣')
   const menu = Menu.buildFromTemplate([
     {
-      label: '显示伴侣',
-      type: 'checkbox',
-      click: (item) => {
-        // checkbox 项点击后 Electron 会先翻转 checked，这里以用户意图为准强制对齐。
-        if (item.checked) { if (!win) createWindow(); else win.show() }
-        else if (win && !win.isDestroyed()) win.hide()
-        syncTrayMenu()
-      },
+      label: '关闭伴侣',
+      click: () => { void setPetVisible(false) },
     },
     { label: '伴侣回到屏幕', click: () => bringBackToScreen() },
     {
       label: '统计',
       type: 'checkbox',
       click: (item) => {
-        // 勾选 = 正在统计（与「显示伴侣」同逻辑）。Electron 点击时会先翻转 checked，
-        // 所以 item.checked 就是用户意图：勾上 = 要运行，取消 = 要暂停。
-        // /api/pause 是 toggle 端点：意图与当前态不同才发请求，相同（菜单与状态
-        // 失同步的罕见情形）只对齐勾选、不发请求。
+        // 勾选 = 正在统计；Electron 点击时会先翻转 checked。
+        // /api/pause 是 toggle 端点：意图与当前态不同才发请求。
         const running = !(lastPetState && lastPetState.settings && lastPetState.settings.paused === true)
         const wantRunning = item.checked
         if (menuPause) menuPause.checked = wantRunning // 乐观反馈，请求回来 sync 纠正
@@ -333,21 +359,11 @@ function createTray() {
     { type: 'separator' },
     { label: '退出伴侣', click: () => app.quit() },
   ])
-  menuShowPet = menu.items[0]
   menuPause = menu.items[2]
   tray.setContextMenu(menu)
-  tray.on('click', () => toggleWindow())
+  // 单例托盘图标点击 = 打开面板（关闭伴侣请走菜单；没有“隐藏但保留托盘”模式了）。
+  tray.on('click', () => openPanel())
   syncTrayMenu()
-}
-
-function toggleWindow() {
-  if (!win) return createWindow()
-  if (win.isVisible()) win.hide()
-  else {
-    // 显示前夹回屏幕：窗口可能被拖到屏幕外隐藏过。
-    safeSetBounds(win, clampBounds(win.getBounds()))
-    win.show()
-  }
 }
 
 function openPanel() {
@@ -563,9 +579,20 @@ ipcMain.on('pet-shell:notify', (_event, title, body) => {
   } catch (err) { /* 通知失败不影响伴侣 */ }
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   ensureNotificationShortcut()
-  createWindow()
+  // 启动前先读一次 showPet：关闭伴侣后重启 DSH，不能先弹出来再被看门狗藏回去。
+  let visible = true
+  try {
+    const res = await fetch(`${PET_URL}/api/state`, { signal: AbortSignal.timeout(2000) })
+    if (res.ok) {
+      const state = await res.json()
+      if (state && state.settings && state.settings.showPet === false) visible = false
+    }
+  } catch {
+    // 服务未就绪时按默认显示，后续看门狗仍会纠正。
+  }
+  createWindow(visible)
   createTray()
   app.on('window-all-closed', (event) => {
     // 伴侣常驻：关掉最后一个窗口不退出（托盘仍可退出）。

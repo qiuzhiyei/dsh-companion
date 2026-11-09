@@ -272,8 +272,9 @@ test('托盘菜单必须状态感知（用户：二合一标签点了不知道�
   // 旧标签是「显示 / 隐藏伴侣」「暂停 / 恢复统计」——看不出当前态，也看不出有没有按上。
   assert.ok(!main.includes('显示 / 隐藏伴侣'), '不得再用二合一标签（显示/隐藏）')
   assert.ok(!main.includes('暂停 / 恢复统计'), '不得再用二合一标签（暂停/恢复）')
-  // 开关类用 checkbox：勾选 = 当前状态，一眼可见。
-  assert.ok((main.match(/type: 'checkbox'/g) || []).length >= 2, '显隐与暂停两项都应是 checkbox')
+  // 统计开关用 checkbox：勾选 = 正在统计；关闭伴侣是动作项，不再是 checkbox。
+  assert.ok((main.match(/type: 'checkbox'/g) || []).length >= 1, '统计项应是 checkbox')
+  assert.ok(main.includes("tray.on('click', () => openPanel())"), '托盘左键应打开面板，不能隐藏到托盘')
   // 状态来源：窗口 isVisible + 插件 /api/state 的 settings.paused（看门狗轮询缓存）。
   assert.ok(main.includes('win.isVisible()'), '显隐勾选态必须读窗口真实可见性')
   assert.ok(main.includes('readPetState'), '暂停勾选态必须读插件真实状态')
@@ -291,10 +292,11 @@ test('托盘菜单必须状态感知（用户：二合一标签点了不知道�
   )
   // 悬停 tooltip 也要带状态（不点开菜单就能看）。
   assert.ok(main.includes('setToolTip(`DSH 伴侣'), 'tooltip 应带当前显隐/暂停状态')
-  // 标签保持中性、当前态全靠勾选（用户：「恢复统计（当前已暂停）」这种自解释
-  // 文案反而难懂；要的是跟「显示伴侣」一样——标签中性 + 前面一个 √）。
+  // 标签保持中性，当前统计态靠 checkbox 勾选表达。
   assert.ok(main.includes("label: '统计'"), '统计项标签应为中性的「统计」')
-  assert.ok(main.includes("label: '显示伴侣'"), '显隐项标签应为中性的「显示伴侣」')
+  assert.ok(main.includes("label: '关闭伴侣'"), '关闭伴侣应作为动作项')
+  assert.ok(main.includes('void setPetVisible(false)') && main.includes('petPutSettings({ showPet: visible })'), '托盘关闭必须写回 settings.showPet')
+  assert.ok(main.includes('show: false') && main.includes('settings.showPet === false'), '启动时应先读取设置，关闭状态不要先弹窗')
   assert.ok(!main.includes('当前已暂停'), '不得再用自解释长文案（用户嫌难懂）')
   // 勾选语义：统计项勾上 = 正在统计（= !paused），与显隐项同逻辑。
   assert.ok(main.includes('menuPause.checked = !paused'), '统计勾选态应 = 非暂停')

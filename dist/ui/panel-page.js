@@ -1003,7 +1003,7 @@ export function panelPageHTML() {
                       <span class="control"><input type="range" id="setUiScale" min="90" max="110" step="5"><span class="range-val" id="setUiScaleVal">100%</span></span>
                     </div>
                     <div class="setting-row">
-                      <span class="label">显示伴侣<span class="hint">桌面悬浮窗口（立即生效）</span></span>
+                      <span class="label">显示伴侣<span class="hint">关闭后下次 DSH 启动不再自动启动</span></span>
                       <span class="control"><button class="switch" id="setShowPet" role="switch" aria-checked="true" aria-label="显示伴侣" type="button"></button></span>
                     </div>
                   </div>
@@ -1026,10 +1026,6 @@ export function panelPageHTML() {
                     <div class="setting-row">
                       <span class="label">隐私模式<span class="hint">面板与气泡隐藏任务名 / 金额 / 模型</span></span>
                       <span class="control"><button class="switch" id="setPrivacy" role="switch" aria-checked="false" aria-label="隐私模式" type="button"></button></span>
-                    </div>
-                    <div class="setting-row">
-                      <span class="label">随 DSH 启动伴侣<span class="hint">下次启动生效</span></span>
-                      <span class="control"><button class="switch" id="setAutoStart" role="switch" aria-checked="true" aria-label="随 DSH 启动伴侣" type="button"></button></span>
                     </div>
                     <div class="setting-row">
                       <span class="label">系统通知<span class="hint">长任务（≥60s）完成/失败、预算触顶时弹通知（Electron 壳）</span></span>
@@ -2446,7 +2442,6 @@ async function loadSettings() {
     setSwitch('setPurePet', !!s.purePetMode)
     setSwitch('setRoam', s.roam !== false)
     setSwitch('setPrivacy', !!s.privacyMode)
-    setSwitch('setAutoStart', !!s.autoStart)
     setSwitch('setNotify', s.notify !== false)
     const rr = s.restReminder || {}
     setSwitch('setRestEnabled', rr.enabled !== false)
@@ -2522,7 +2517,6 @@ bindSwitch('setPurePet', (v) => put({ purePetMode: v }))
 bindSwitch('setRoam', (v) => { put({ roam: v }); showToast(v ? '✓ 闲时会自己逛逛' : '✓ 已关闭自由活动', true) })
 bindSwitch('setClickThrough', (v) => put({ clickThrough: v }))
 bindSwitch('setPrivacy', (v) => put({ privacyMode: v }))
-bindSwitch('setAutoStart', (v) => put({ autoStart: v }))
 bindSwitch('setNotify', (v) => put({ notify: v }))
 function putBalance() {
   const low = Number($('setBalanceLow').value) || 0

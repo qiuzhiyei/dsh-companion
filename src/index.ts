@@ -205,6 +205,8 @@ export function apply(ctx: Context, config: ConfigShape = Config({}) as ConfigSh
       }
       settings.monitorRemoved = true
     }
+    // showPet 是总开关；autoStart 是旧的派生字段，启动时归一化。
+    settings.autoStart = settings.showPet
     await store.saveSettings(settings)
     let currentSettings = settings
 
@@ -669,8 +671,9 @@ export function apply(ctx: Context, config: ConfigShape = Config({}) as ConfigSh
       serverUrl,
       toast: config.server.toast,
       dataDir,
-      // autoStart=false（设置里关掉“随 DSH 启动伴侣”）→ 下次 DSH 启动不拉壳。
-      shell: config.server.shell === 'auto' && currentSettings.autoStart ? 'auto' : 'off',
+      // shell 是能力开关；showPet 是总开关，初始关闭时不拉壳、后续可手动启动。
+      shell: config.server.shell,
+      enabled: currentSettings.showPet,
     })
     await tray.start()
 
@@ -774,11 +777,17 @@ export function apply(ctx: Context, config: ConfigShape = Config({}) as ConfigSh
       if (patch.uiScale !== undefined) next.uiScale = clampUiScale(patch.uiScale)
       if (typeof patch.clickThrough === 'boolean') next.clickThrough = patch.clickThrough
       if (typeof patch.privacyMode === 'boolean') next.privacyMode = patch.privacyMode
-      if (typeof patch.showPet === 'boolean') next.showPet = patch.showPet
+      if (typeof patch.showPet === 'boolean') {
+        next.showPet = patch.showPet
+        next.autoStart = patch.showPet
+      } else if (typeof patch.autoStart === 'boolean') {
+        // 兼容旧客户端：autoStart 只是 showPet 的派生字段。
+        next.showPet = patch.autoStart
+        next.autoStart = patch.autoStart
+      }
       if (typeof patch.purePetMode === 'boolean') next.purePetMode = patch.purePetMode
       if (typeof patch.notify === 'boolean') next.notify = patch.notify
       if (typeof patch.roam === 'boolean') next.roam = patch.roam
-      if (typeof patch.autoStart === 'boolean') next.autoStart = patch.autoStart
       if (patch.restReminder && typeof patch.restReminder === 'object') {
         const rr = patch.restReminder as { enabled?: unknown; intervalMinutes?: unknown }
         const interval = Number(rr.intervalMinutes)
@@ -842,6 +851,10 @@ export function apply(ctx: Context, config: ConfigShape = Config({}) as ConfigSh
       // 自定义行与货币都可能变，重算生效价格表（自定义 > 官方 > 内置）。
       tracker.setPrices(effectivePrices())
       await store.saveSettings(currentSettings)
+      if (typeof patch.showPet === 'boolean' || typeof patch.autoStart === 'boolean') {
+        // showPet 总开关：开 → 按需拉起壳；关 → 连托盘一起退出。
+        tray.setEnabled(currentSettings.showPet)
+      }
       scheduleBalanceSampling()
       scheduleRetentionPrune()
       pushSnapshot()

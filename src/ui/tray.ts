@@ -20,8 +20,10 @@ export interface TrayControllerOptions {
   serverUrl: string
   /** 预算告警是否尝试 Windows Toast。 */
   toast: boolean
-  /** 'auto'：尝试拉起 Electron 壳；'off'：只用 console 后端。 */
+  /** 'auto'：允许拉起 Electron 壳；'off'：只用 console 后端。 */
   shell: 'off' | 'auto'
+  /** 初始总开关（showPet）；false 时先不拉壳，后续可 setEnabled(true)。 */
+  enabled?: boolean
   /** 数据目录：Electron 运行时按需下载后存在这里（<dataDir>/runtime）。 */
   dataDir: string
   /** 可注入时钟（ToastLimiter 测试用）。 */
@@ -60,24 +62,52 @@ export class TrayController {
   private readonly toastLimiter: ToastLimiter
   /** dispose 之后不再拉起壳（下载可能还在途中）。 */
   private stopped = false
+  /** 当前是否允许运行伴侣壳；false 时连托盘一起退出。 */
+  private wanted: boolean
+  private starting = false
 
   constructor(private readonly options: TrayControllerOptions) {
     this.toastLimiter = new ToastLimiter(8, 3_600_000, options.now ?? Date.now)
+    this.wanted = options.shell === 'auto' && options.enabled !== false
   }
 
   get backend(): 'electron' | 'console' {
     return this.shellProcess && this.shellProcess.exitCode === null ? 'electron' : 'console'
   }
 
-  /** 尝试拉起 Electron 壳（shell: auto 且本机可解析 electron 时）。 */
+  /** 总开关：true 拉起壳，false 终止壳（托盘一并消失）。 */
+  setEnabled(enabled: boolean): void {
+    this.wanted = this.options.shell === 'auto' && enabled
+    if (this.wanted) void this.start()
+    else this.quitShell()
+  }
+
+  /** 尝试拉起 Electron 壳（wanted 且本机可解析 electron 时）。 */
   async start(): Promise<void> {
-    if (this.options.shell === 'auto') {
+    if (!this.wanted || this.stopped || this.starting || this.shellProcess) return
+    this.starting = true
+    try {
       await this.spawnElectronShell()
+    } finally {
+      this.starting = false
     }
     if (this.backend === 'console') {
       console.log(
         `[dsh-companion] tray(console): 伴侣面板 ${this.options.serverUrl} | 面板菜单提供：显示/隐藏、暂停统计、历史任务、统计面板、设置、切换皮肤、导出数据、退出`,
       )
+    }
+  }
+
+  /** 关闭总开关时真正结束壳进程，避免“窗口关了托盘还在”。 */
+  private quitShell(): void {
+    const child = this.shellProcess
+    this.shellProcess = null
+    if (child && child.exitCode === null) {
+      try {
+        child.kill()
+      } catch {
+        // 进程可能已退出。
+      }
     }
   }
 
@@ -118,7 +148,7 @@ export class TrayController {
           warn: (message) => console.warn(`[dsh-companion] ${message}`),
         },
       })
-      if (bin && !this.stopped) this.launchShell(bin)
+      if (bin && !this.stopped && this.wanted) this.launchShell(bin)
     } catch (error) {
       console.warn(
         '[dsh-companion] 自动获取 Electron 运行时失败，伴侣以浏览器页面模式运行：' +
@@ -172,7 +202,7 @@ export class TrayController {
   stop(): void {
     this.stopped = true
     if (this.shellProcess && this.shellProcess.exitCode === null) {
-      // 壳进程有自己的托盘退出入口；这里只解除引用（避免误杀用户窗口）。
+      // 插件卸载是壳自己随后感知服务消失；这里不主动杀用户窗口。
       this.shellProcess.unref()
     }
     this.shellProcess = null
