@@ -79,11 +79,13 @@ test('对话搜索：Ctrl+F 浮层、全量文本索引、点击滚动', async (
 
 test('客户端角标：设计稿 04 的卡片式结构与 panel 大窗外壳', async () => {
   const source = await readFile(new URL('../dist/client/index.js', import.meta.url), 'utf8')
-  // 角标 = 图标 + 主/副两行 + 余额/峰谷第三行 + 状态点/箭头
-  for (const cls of ['sb-icon', 'sb-text', 'sb-dot', 'sb-arrow', 'sb-foot', 'sb-period']) {
+  // 角标 = 今日 token / 今日消费 / 余额 + 状态点/箭头（左侧图标已按用户要求移除）
+  for (const cls of ['sb-text', 'sb-line', 'sb-label', 'sb-value', 'sb-dot', 'sb-arrow', 'sb-period']) {
     assert.ok(source.includes('.' + cls), '角标缺样式 ' + cls)
   }
-  assert.ok(source.includes('FIN_SVG'), '角标应使用鲸鱼背鳍标记')
+  assert.ok(!source.includes('sb-icon') && !source.includes('FIN_SVG'), '角标不应再有左侧图标')
+  assert.ok(source.includes("line('今日'") && source.includes("line('余额'"), '角标应显示今日/今日/余额三行')
+  assert.ok(!source.includes('今日用量') && !source.includes('今日消费'), '三行前缀只保留“今日/余额”')
   assert.ok(source.includes('sb-dot') && source.includes('sb-arrow'), '进行中状态点 / 空闲箭头')
   assert.ok(source.includes('width: 10px; height: 10px') && source.includes('dsh-companion-halo'), '运行状态点应放大并带呼吸光晕')
   assert.ok(source.includes('corner-shape: round') && source.includes('radial-gradient(circle, currentColor'), '角标圆点应强制正圆')
@@ -98,8 +100,12 @@ test('客户端角标：设计稿 04 的卡片式结构与 panel 大窗外壳', 
   assert.ok(source.includes('dsh-companion:sessions-deleted'), '面板删除后主窗口应接收并隐藏对应行')
   assert.ok(source.includes("createElement('dialog')") && source.includes('showModal()'), '删除确认框应使用顶层 dialog 居中')
   assert.ok(source.includes('reconcileSidebarSessions') && source.includes('/api/dsh-sessions'), '删除后应对账并隐藏后端已不存在的侧栏行')
-  assert.ok(source.includes('font-size: 13px; font-weight: 500'), '角标主行字号对齐宿主侧栏')
-  assert.ok(source.includes('font-size: 12.5px; color:'), '角标运行状态字号至少与宿主侧栏一致')
+  assert.ok(source.includes('font-size: 13px; font-weight: 400'), '角标三行应统一小一号字号')
+  assert.ok(source.includes('.sb-label') && source.includes('color: var(--dsw-alias-text-secondary'), '前缀应用弱色')
+  assert.ok(source.includes('.sb-value') && source.includes('color: var(--dsw-alias-text-primary'), '数值应用主色')
+  assert.ok(source.includes("container.appendChild(period)") && source.includes('高峰红、闲时绿'), '峰谷胶囊应位于文字右侧')
+  assert.ok(source.includes('rgba(255,122,122,.28)') && source.includes('.sb-period.is-off'), '高峰红色、闲时绿色')
+  assert.ok(source.includes('font-size: 13px; line-height: 1'), '峰谷胶囊应清晰可读')
   assert.ok(source.includes('/api/balance'), '余额应从伴侣 API 拉取，显示在左下角')
   assert.ok(source.includes('state.holidays'), '峰谷需要 /api/state 下发节假日日历')
   assert.ok(source.includes('isOffPeakNow(state.holidays)'), '峰谷必须用当前节假日日历判断')
@@ -107,7 +113,8 @@ test('客户端角标：设计稿 04 的卡片式结构与 panel 大窗外壳', 
   assert.ok(source.includes('isOffPeakNow') && source.includes('闲时') && source.includes('高峰'), '缺峰谷文案')
   assert.ok(source.includes('renderBadge(container, state, stats, balanceInfo)'), '余额需参与角标渲染')
   assert.ok(source.includes('state.tasks') && source.includes('个任务运行中'), '角标应聚合显示运行任务数')
-  assert.ok(source.includes('今日 ${fmtTokens(today)} token'), '角标主行应固定显示今日总量')
+  assert.ok(source.includes("line('今日', privacy ?"), '隐私模式应打码今日 token')
+  assert.ok(source.includes("privacy ? `${sym}${masked}`") && source.includes('privacy ? masked :'), '隐私模式应打码消费与余额')
   assert.ok(source.includes('taskPhaseText') || source.includes("p === 'tool' ? '执行工具'"), '角标 tooltip 应显示任务阶段')
   assert.ok(!source.includes('pet-emoji'), '旧 emoji 角标应已移除')
   // 面板大窗：52px 深色标题栏 + 1280×920 上限 + 设计稿图标

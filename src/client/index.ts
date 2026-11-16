@@ -77,11 +77,7 @@ const STATE_TONE: Record<string, string> = {
   blocked: '#f0b64a',
 }
 
-/** 侧栏角标里的鲸鱼背鳍标记（设计稿 04：识别元素只有背鳍与眼睛）。 */
-const FIN_SVG =
-  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-  '<path d="M2 12c2.6 0 3.6-1.4 5.1-3.4C8.7 6.3 9.8 4 12 4c1.2 0 2 .7 2 2 0 3.6-3.2 6-7 6H2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' +
-  '<circle cx="12.2" cy="5.6" r=".8" fill="currentColor"/></svg>'
+/** 侧栏角标已去掉左侧图标，只保留三行数字。 */
 
 interface TaskPayload {
   sessionId: string
@@ -182,7 +178,7 @@ function ensureStyle(): ClientDisposer {
   style.textContent = [
     /* ---- 侧栏角标（设计稿 04：像一张本来就存在的卡片，而不是挂件） ---- */
     `[${BADGE_ATTR}] {`,
-    '  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px;',
+    '  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px;',
     '  flex: none; margin: 4px 10px 2px; padding: 10px 11px; border-radius: 11px;',
     '  cursor: pointer; user-select: none; line-height: 1.4;',
     '  color: var(--dsw-alias-text-primary, #e8f3f6);',
@@ -195,40 +191,22 @@ function ensureStyle(): ClientDisposer {
     '  border-color: rgba(70,229,195,.5);',
     '  background: var(--dsw-alias-bg-hover, rgba(24,42,52,.95));',
     '}',
-    `[${BADGE_ATTR}] .sb-icon {`,
-    '  width: 24px; height: 24px; flex: none; display: grid; place-items: center;',
-    '  border-radius: 8px; background: rgba(70,229,195,.14); color: #46e5c3;',
+    `[${BADGE_ATTR}] .sb-text { display: grid; gap: 3px; min-width: 0; font-size: 13px; font-weight: 400; color: inherit; }`,
+    `[${BADGE_ATTR}] .sb-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }`,
+    `[${BADGE_ATTR}] .sb-label { flex: none; color: var(--dsw-alias-text-secondary, #9db4bd); font-weight: 400; }`,
+    `[${BADGE_ATTR}] .sb-value {`,
+    '  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
+    '  color: var(--dsw-alias-text-primary, #e8f3f6); font-weight: 500; font-variant-numeric: tabular-nums;',
     '}',
-    `[${BADGE_ATTR}] .sb-icon svg { display: block; }`,
-    `[${BADGE_ATTR}] .sb-text { display: grid; gap: 2px; min-width: 0; }`,
-    `[${BADGE_ATTR}] .sb-text b {`,
+    `[${BADGE_ATTR}] .sb-period {`,
+    '  display: inline-flex; align-items: center; justify-self: end; gap: 6px; flex: none; height: 22px; padding: 0 9px;',
+    '  border-radius: 999px; border: 1px solid rgba(255,122,122,.28);',
+    '  background: rgba(255,122,122,.10); color: #ff7a7a;',
     '  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;',
-    '  font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
-    '  color: inherit; font-variant-numeric: tabular-nums;',
+    '  font-size: 13px; line-height: 1;',
     '}',
-    `[${BADGE_ATTR}] .sb-text span {`,
-    '  font-size: 12.5px; color: var(--dsw-alias-text-secondary, #9db4bd);',
-    '  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
-    '}',
-    `[${BADGE_ATTR}] .sb-text .sb-foot {`,
-    '  display: flex; align-items: center; gap: 6px; min-width: 0; padding-top: 1px;',
-    '  font-size: 12px; color: var(--dsw-alias-text-secondary, #9db4bd);',
-    '}',
-    `[${BADGE_ATTR}] .sb-text .sb-foot b {`,
-    '  min-width: 0; overflow: hidden; text-overflow: ellipsis;',
-    '  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;',
-    '  font-size: 12px; font-weight: 500; color: var(--dsw-alias-text-primary, #e8f3f6);',
-    '  font-variant-numeric: tabular-nums;',
-    '}',
-    `[${BADGE_ATTR}] .sb-text .sb-period {`,
-    '  display: inline-flex; align-items: center; gap: 4px; flex: none; height: 16px; padding: 0 6px;',
-    '  border-radius: 999px; border: 1px solid rgba(240,182,74,.24);',
-    '  background: rgba(240,182,74,.10); color: #f0b64a;',
-    '  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;',
-    '  font-size: 10px; line-height: 1;',
-    '}',
-    `[${BADGE_ATTR}] .sb-period i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; flex: none; }`,
-    `[${BADGE_ATTR}] .sb-text .sb-period.is-off {`,
+    `[${BADGE_ATTR}] .sb-period i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }`,
+    `[${BADGE_ATTR}] .sb-period.is-off {`,
     '  color: #46e5c3; background: rgba(70,229,195,.08); border-color: rgba(70,229,195,.20);',
     '}',
     `[${BADGE_ATTR}] .sb-dot {`,
@@ -273,11 +251,8 @@ function ensureStyle(): ClientDisposer {
     '    box-shadow: 0 2px 8px rgba(20,40,55,.07);',
     '  }',
     `  [${BADGE_ATTR}]:hover { border-color: #9fc9c0; }`,
-    `  [${BADGE_ATTR}] .sb-icon { background: rgba(20,90,80,.09); color: #0e5c4e; }`,
-    `  [${BADGE_ATTR}] .sb-text span { color: var(--dsw-alias-text-secondary, #5e727a); }`,
-    `  [${BADGE_ATTR}] .sb-text .sb-foot b { color: var(--dsw-alias-text-primary, #16232b); }`,
-    `  [${BADGE_ATTR}] .sb-text .sb-period { color: #a86a00; background: rgba(168,106,0,.08); border-color: rgba(168,106,0,.22); }`,
-    `  [${BADGE_ATTR}] .sb-text .sb-period.is-off { color: #0e8a74; background: rgba(14,138,116,.08); border-color: rgba(14,138,116,.2); }`,
+    `  [${BADGE_ATTR}] .sb-period { color: #c43d3d; background: rgba(196,61,61,.08); border-color: rgba(196,61,61,.22); }`,
+    `  [${BADGE_ATTR}] .sb-period.is-off { color: #0e8a74; background: rgba(14,138,116,.08); border-color: rgba(14,138,116,.2); }`,
     '}',
     /* ---- 完整面板大窗（设计稿窗口：52px 标题栏 + 1280×920 上限） ---- */
     `[${PANEL_ATTR}] {`,
@@ -1081,52 +1056,41 @@ function renderBadge(
   const working = tasks.length > 0
   const today = stats?.totalTokens ?? 0
   const privacy = !!state.settings.privacyMode
-
-  const icon = el('span', 'sb-icon')
-  icon.innerHTML = FIN_SVG
-  container.appendChild(icon)
+  const sym = state.settings.currency === 'USD' ? '$' : '¥'
+  const cost = Number(stats?.cost) || 0
 
   const text = el('span', 'sb-text')
-  // 主行永远是今日总量：不随某个任务开始/结束跳动；单任务读数放 tooltip。
-  const main = el('b', '', `今日 ${fmtTokens(today)} token`)
-  const sub = el('span', '')
-  const bits: string[] = []
-  if (working) {
-    // 角标只做聚合，具体项目名交给桌宠/tooltip，避免和桌宠重复。
-    sub.textContent = `${tasks.length} 个任务运行中`
-  } else {
-    bits.push(`${stats?.tasks ?? 0} 个任务`)
-    const cost = Number(stats?.cost) || 0
-    if (cost > 0) {
-      const sym = state.settings.currency === 'USD' ? '$' : '¥'
-      bits.push(`${sym}${cost.toFixed(2)}`)
-    }
-    sub.textContent = bits.join(' · ')
+  const line = (label: string, value: string): HTMLElement => {
+    const row = el('span', 'sb-line')
+    row.appendChild(el('span', 'sb-label', label))
+    row.appendChild(el('span', 'sb-value', value))
+    return row
   }
-  text.appendChild(main)
-  text.appendChild(sub)
-  // 第三行：余额 + 峰谷。用户要求放在 DSH 左下角角标，不占面板左栏。
-  const sym = state.settings.currency === 'USD' ? '$' : '¥'
-  let balText = '余额 —'
+  // 前缀（今日/余额）用弱色，数值用主色，形成一眼可辨的层级。
+  // 隐私模式下角标数字同样打码，避免截图/共享泄露用量与余额。
+  const masked = privacy ? '***' : ''
+  text.appendChild(line('今日', privacy ? `${masked} token` : `${fmtTokens(today)} token`))
+  text.appendChild(line('今日', privacy ? `${sym}${masked}` : `${sym}${cost.toFixed(2)}`))
+  let balValue = '—'
   if (balance !== null) {
-    if (balance.enabled === false) balText = '余额 未开启'
+    if (balance.enabled === false) balValue = '未开启'
     else if (balance.ok === true) {
       const balSym = balance.currency === 'USD' ? '$' : sym
-      balText = '余额 ' + balSym + (Number(balance.normal) || 0).toFixed(2)
+      balValue = privacy ? masked : balSym + (Number(balance.normal) || 0).toFixed(2)
     }
   }
+  text.appendChild(line('余额', balValue))
+  const balText = '余额 ' + balValue
   const offPeak = isOffPeakNow(state.holidays)
-  const foot = el('span', 'sb-foot')
-  foot.appendChild(el('b', '', balText))
   const period = el('span', 'sb-period' + (offPeak ? ' is-off' : ''))
   period.appendChild(el('i', ''))
   period.appendChild(document.createTextNode(offPeak ? '闲时' : '高峰'))
   period.title = offPeak
     ? '闲时（周末/法定节假日，或工作日 9–12、14–18 以外），官方高峰价 5 折'
     : '高峰时段（北京时间工作日 9:00–12:00 / 14:00–18:00）'
-  foot.appendChild(period)
-  text.appendChild(foot)
   container.appendChild(text)
+  // 峰谷胶囊独立放在三行文字右侧；高峰红、闲时绿。
+  container.appendChild(period)
 
   if (working) {
     const dot = el('i', 'sb-dot')
@@ -1151,13 +1115,15 @@ function renderBadge(
       lines.push('● ' + bits.join(' · '))
     }
     if (tasks.length > shown.length) lines.push(`还有 ${tasks.length - shown.length} 个任务`)
-    lines.push(`今日 ${today.toLocaleString()} tokens`)
+    lines.push(privacy ? '用量已隐藏' : `今日 ${today.toLocaleString()} tokens`)
     if (!privacy && (stats?.cost ?? 0) > 0) {
       const sym = state.settings.currency === 'USD' ? '$' : '¥'
       lines.push(`今日 ${sym}${(stats?.cost ?? 0).toFixed(2)}`)
     }
   } else {
-    lines.push(`空闲 · 今日 ${stats?.tasks ?? 0} 个任务 · ${today.toLocaleString()} tokens`)
+    lines.push(privacy
+      ? '空闲 · 用量已隐藏'
+      : `空闲 · 今日 ${stats?.tasks ?? 0} 个任务 · ${today.toLocaleString()} tokens`)
     if ((stats?.cost ?? 0) > 0) {
       const sym = state.settings.currency === 'USD' ? '$' : '¥'
       lines.push(`今日 ${sym}${(stats?.cost ?? 0).toFixed(2)}`)
