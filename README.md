@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/qiuzhiyei/dsh-companion/main/icon.svg" width="84" alt="DSH 伴侣" />
 
-# DSH 伴侣 2.2.1
+# DSH 伴侣 2.3.0
 
 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的伴侣插件
 
@@ -19,6 +19,14 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/qiuzhiyei/dsh-companion/main/docs/images/pet.png" width="270" alt="DSH 伴侣 · 鲸鱼娘" />
 </p>
+
+## 2.3.0 更新
+
+- **伴侣总开关**：「显示伴侣」开启时按需拉起 Electron 壳；关闭时退出托盘，并且下次 DSH 启动不再自动拉起。
+- **桌宠与状态拆分**：`桌宠形象`、`状态` 两个独立开关，支持只桌宠、只状态、两者同时；只状态时有常驻待机条，状态 HUD 本身可拖动。
+- **角标精简**：去掉左侧图标，只保留 `今日 token / 今日 ¥ / 余额` 三行；前缀弱色、数值主色；高峰/闲时胶囊移到右侧并放大，高峰红、闲时绿。
+- **通知策略**：所有任务都通知，不再按 60 秒过滤；成功任务 5 秒内合并，失败/中断立即；Windows 通知标题栏显示「DSH 伴侣」。
+- **隐私模式**：角标数字、tooltip 用量、余额举牌全部打码，不再显示真实金额。
 
 ## 2.2.1 修复
 

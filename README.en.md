@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/qiuzhiyei/dsh-companion/main/icon.svg" width="84" alt="DSH Companion" />
 
-# DSH Companion 2.2.1
+# DSH Companion 2.3.0
 
 A companion plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -19,6 +19,14 @@ Desktop pet · live status · usage stats · history search · budget/balance ·
 <p align="center">
   <img src="https://raw.githubusercontent.com/qiuzhiyei/dsh-companion/main/docs/images/pet.png" width="270" alt="DSH Companion — whale girl" />
 </p>
+
+## What's new in 2.3.0
+
+- **Companion master switch**: turning **Show companion** on starts the Electron shell on demand; turning it off exits the tray and prevents auto-start on the next DSH launch.
+- **Pet and status split**: independent **Pet avatar** and **Status** switches support pet-only, status-only, or both; status-only mode shows a persistent idle strip and the HUD itself is draggable.
+- **Simplified badge**: removed the left icon and kept three lines: today's tokens / today's cost / balance. Labels use a muted color and values the primary color; the peak/off-peak pill moved to the right and is larger, with peak in red and off-peak in green.
+- **Notification policy**: every task notifies; success notifications within 5 seconds are merged, while failures/interruptions notify immediately. Windows toast headers now show **DSH Companion / DSH 伴侣** instead of Electron.
+- **Privacy mode**: badge numbers, tooltip usage and the balance placard are all masked.
 
 ## 2.2.1 fixes
 
